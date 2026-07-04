@@ -72,6 +72,9 @@ struct Context::Impl {
     mutable std::mutex devMu;
     std::vector<Dev>   devs;
     DeviceId           nextId = 1;
+    // Reliable hotplug signal: bumped on every add/remove (undroppable, unlike
+    // the ring's DeviceAdded/DeviceRemoved). Consumers reconcile on change.
+    std::atomic<uint64_t> deviceGen{0};
 
     void setError(const char* msg) {
         std::snprintf(error, sizeof(error), "%s", msg);
@@ -156,6 +159,7 @@ struct Context::Impl {
             info.id = nextId++;
             devs.push_back({dev, info});
         }
+        deviceGen.fetch_add(1, std::memory_order_release);   // reliable signal
         ring.push({nowNs(), info.id, EventType::DeviceAdded, 0, 0,
                    (int32_t)info.cls, 0});
     }
@@ -172,9 +176,11 @@ struct Context::Impl {
                 }
             }
         }
-        if (info.id)
+        if (info.id) {
+            deviceGen.fetch_add(1, std::memory_order_release);   // reliable signal
             ring.push({nowNs(), info.id, EventType::DeviceRemoved, 0, 0,
                        (int32_t)info.cls, 0});
+        }
     }
 
     // Cold-ish lookup (few devices, backend thread only writes).
@@ -358,6 +364,10 @@ size_t Context::devices(DeviceInfo* out, size_t max) const {
     if (n > max) n = max;
     for (size_t i = 0; i < n; ++i) out[i] = m_impl->devs[i].info;
     return n;
+}
+
+uint64_t Context::deviceGeneration() const {
+    return m_impl ? m_impl->deviceGen.load(std::memory_order_acquire) : 0;
 }
 
 size_t Context::drain(Event* out, size_t max) {

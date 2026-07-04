@@ -153,6 +153,13 @@ public:
     // Snapshot of currently connected matching devices.
     size_t devices(DeviceInfo* out, size_t max) const;
 
+    // Monotonic counter bumped on every device add/remove. Unlike DeviceAdded/
+    // DeviceRemoved events (which ride the lossy ring and can be dropped on a
+    // consumer hitch), this can NEVER be missed: a consumer caches the last
+    // value and, whenever it changes, re-reads devices() as the source of
+    // truth. That keeps hotplug reliable without a lock on the hot path.
+    uint64_t deviceGeneration() const;
+
     // Consumer side of the ring. Returns events oldest-first.
     size_t drain(Event* out, size_t max);
 
