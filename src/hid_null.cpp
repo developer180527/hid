@@ -24,6 +24,11 @@ bool Context::running() const { return false; }
 size_t Context::devices(DeviceInfo*, size_t) const { return 0; }
 size_t Context::drain(Event*, size_t) { return 0; }
 uint64_t Context::dropped() const { return 0; }
+// Constant generation = "device set never changed" — correct for a backend
+// with no devices; keeps InputManager's hotplug-reconcile path dormant.
+// (Audit C.3: this was missing — hid.h declares it, only the IOHID backend
+// defined it, so every non-macOS build died at link.)
+uint64_t Context::deviceGeneration() const { return 0; }
 const char* Context::lastError() const {
     return "hid: no backend for this platform yet (Win32 Raw Input / evdev "
            "arrive with their ports)";
