@@ -33,6 +33,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <mutex>
 #include <thread>
@@ -77,7 +78,7 @@ long envLong(const char* name, long fallback) {
     const char* v = SDL_getenv(name);
     if (!v || !*v) return fallback;
     char* end = nullptr;
-    const long n = strtol(v, &end, 10);
+    const long n = std::strtol(v, &end, 10);
     return (end && *end == '\0' && n > 0) ? n : fallback;
 }
 
